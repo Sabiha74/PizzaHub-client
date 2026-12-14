@@ -42,7 +42,7 @@ export default function VendorOverviewPage() {
             <StatCard
               label="Active menu items"
               value={stats?.activeItems ?? 0}
-              hint={stats?.isPremium ? "Unlimited on Premium" : "Free plan limit: 3 active"}
+              hint={stats?.isPremium ? "Unlimited on Premium" : "Premium required to create items"}
               icon={<CheckCircle2 className="size-5" />}
             />
             <StatCard label="Pending orders" value={stats?.orders.pending ?? 0} icon={<Clock3 className="size-5" />} />

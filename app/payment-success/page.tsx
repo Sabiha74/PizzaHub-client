@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Loader2 } from "lucide-react";
 import RoleGuard from "@/components/auth/RoleGuard";
 import { useMe } from "@/lib/useMe";
@@ -10,25 +10,31 @@ import { Button } from "@/components/ui/button";
 function SuccessContent() {
   const { user, refresh } = useMe();
   const [checking, setChecking] = useState(true);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isPremium = user?.subscriptionPlan === "premium";
 
+  // Poll the (DB-backed) subscription state until the verified Stripe
+  // webhook activates Premium — the success URL alone never grants it.
+  // Checks every 2s for up to ~30s, stopping as soon as Premium is active.
   useEffect(() => {
+    if (isPremium) {
+      if (timerRef.current) clearInterval(timerRef.current);
+      return;
+    }
     let attempts = 0;
-    const timer = setInterval(async () => {
+    timerRef.current = setInterval(async () => {
       attempts += 1;
       await refresh();
-      if (attempts >= 4) {
-        clearInterval(timer);
+      if (attempts >= 15) {
+        if (timerRef.current) clearInterval(timerRef.current);
         setChecking(false);
       }
     }, 2000);
-    refresh().finally(() => {
-      if (attempts >= 4) setChecking(false);
-    });
-    return () => clearInterval(timer);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const isPremium = user?.subscriptionPlan === "premium";
+  }, [isPremium]);
 
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-4 py-20">

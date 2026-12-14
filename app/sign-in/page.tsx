@@ -39,10 +39,25 @@ export default function SignInPage() {
   const handleGoogleSignIn = async () => {
     setError("");
 
-    await authClient.signIn.social({
-      provider: "google",
-      callbackURL: "/dashboard",
-    });
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        // Must be absolute: a relative callbackURL is resolved by Better Auth
+        // against the API server baseURL (http://localhost:5000), which has no
+        // /dashboard route. The frontend /dashboard route then role-routes
+        // to /dashboard/customer | vendor | admin.
+        callbackURL: `${window.location.origin}/dashboard`,
+      });
+      if (error) {
+        setError(error.message || "Could not start Google sign-in. Please try again.");
+      }
+    } catch {
+      // Network failures reject instead of returning an error object —
+      // show a clear message instead of an unhandled "Failed to fetch".
+      setError(
+        "Unable to reach the authentication server. Please make sure the backend is running and try again."
+      );
+    }
   };
 
   return (

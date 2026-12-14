@@ -10,7 +10,7 @@ import { apiFetch, formatDate } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 
 const PREMIUM_PERKS = [
-  "Unlimited active menu items (Free plan: max 3)",
+  "Menu item creation with unlimited active items",
   "Premium vendor badge on every item",
   "Featured placement on the PizzaHub homepage",
   "Full vendor dashboard and order management",
@@ -54,7 +54,7 @@ export default function VendorSubscriptionPage() {
             </p>
           ) : (
             <p className="mt-2 text-sm text-muted-foreground">
-              You can publish up to 3 active menu items on the Free plan.
+              Menu item creation requires an active Premium subscription.
             </p>
           )}
           <div className="mt-6">

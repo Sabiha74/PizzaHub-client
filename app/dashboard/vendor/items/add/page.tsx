@@ -4,13 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Crown } from "lucide-react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { vendorLinks } from "@/components/dashboard/links";
+import { useMe } from "@/lib/useMe";
 import { apiFetch, MENU_CATEGORIES, uploadImage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 
 export default function AddMenuItemPage() {
   const router = useRouter();
+  const { user } = useMe();
+  // Menu creation requires an active Premium subscription (also enforced
+  // by the backend API; this only mirrors it for a clearer UX).
+  const premiumBlocked = Boolean(user) && user?.subscriptionPlan !== "premium";
   const [itemName, setItemName] = useState("");
   const [category, setCategory] = useState<string>(MENU_CATEGORIES[0]);
   const [description, setDescription] = useState("");
@@ -67,6 +73,15 @@ export default function AddMenuItemPage() {
 
   return (
     <DashboardShell title="Add Menu Item" role="vendor" links={vendorLinks}>
+      {premiumBlocked && (
+        <div className="mb-5 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-300 bg-orange-50 px-5 py-4 dark:border-orange-900 dark:bg-orange-950/40">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <Crown className="size-5 shrink-0 text-orange-600" />
+            Premium subscription required — free vendors cannot create menu items.
+          </p>
+          <Button render={<Link href="/dashboard/vendor/subscription" />}>Upgrade to Premium</Button>
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="max-w-2xl space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
         <div>
           <label htmlFor="itemName" className="mb-1.5 block text-sm font-medium">Item name</label>
@@ -112,12 +127,18 @@ export default function AddMenuItemPage() {
         </div>
 
         <p className="rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
-          New items start as <strong>pending</strong> and only go live after admin approval. Free-plan vendors can have at most 3 active items.
+          New items start as <strong>pending</strong> and only go live after admin approval. Creating items requires an active Premium subscription.
         </p>
 
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={busy}>
-            {uploading ? "Uploading image…" : submitting ? "Submitting…" : "Submit for Approval"}
+          <Button type="submit" disabled={busy || premiumBlocked}>
+            {premiumBlocked
+              ? "Premium Required"
+              : uploading
+                ? "Uploading image…"
+                : submitting
+                  ? "Submitting…"
+                  : "Submit for Approval"}
           </Button>
           <Button type="button" variant="outline" render={<Link href="/dashboard/vendor/items" />}>
             Back to my items

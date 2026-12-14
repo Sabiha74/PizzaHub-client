@@ -18,12 +18,30 @@ export default function SignUpPage() {
   const [role, setRole] = useState<RoleChoice>("customer");
   const [businessName, setBusinessName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const busy = loading || googleLoading;
 
   const handleSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy) return; // prevent duplicate submissions
     setError("");
 
+    // In-page validation with visible messages (the form uses noValidate,
+    // so clicking Sign Up never silently no-ops on native bubbles).
+    if (!name.trim()) {
+      setError("Please enter your full name");
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError("Please enter a valid email address");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters");
+      return;
+    }
     if (role === "vendor" && !businessName.trim()) {
       setError("Please enter your restaurant / business name");
       return;
@@ -50,15 +68,38 @@ export default function SignUpPage() {
         router.push("/dashboard");
       }
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(
+        "Unable to reach the authentication server. Please make sure the backend is running and try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignUp = async () => {
+    if (busy) return; // prevent duplicate submissions
     setError("");
-    await authClient.signIn.social({ provider: "google", callbackURL: "/dashboard" });
+    setGoogleLoading(true);
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        // Absolute frontend URL (see sign-in page): relative URLs resolve
+        // against the API server baseURL and land on Express, not Next.js.
+        callbackURL: `${window.location.origin}/dashboard`,
+      });
+      if (error) {
+        setError(error.message || "Could not start Google sign-up. Please try again.");
+      }
+    } catch {
+      // Network failures (e.g. backend unreachable) reject the promise
+      // instead of returning an error object — surface a clear message
+      // instead of an unhandled "Failed to fetch".
+      setError(
+        "Unable to reach the authentication server. Please make sure the backend is running and try again."
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const inputClass =
@@ -78,9 +119,11 @@ export default function SignUpPage() {
         <button
           type="button"
           onClick={handleGoogleSignUp}
-          className="w-full rounded-lg border border-border px-4 py-3 font-medium hover:bg-muted"
+          disabled={busy}
+          aria-busy={googleLoading}
+          className="w-full rounded-lg border border-border px-4 py-3 font-medium hover:bg-muted disabled:pointer-events-none disabled:opacity-60"
         >
-          Continue with Google
+          {googleLoading ? "Redirecting to Google…" : "Continue with Google"}
         </button>
 
         <div className="my-6 flex items-center gap-3">
@@ -89,7 +132,7 @@ export default function SignUpPage() {
           <div className="h-px flex-1 bg-border" />
         </div>
 
-        <form onSubmit={handleSignUp} className="space-y-4">
+        <form onSubmit={handleSignUp} noValidate className="space-y-4">
           <div>
             <label htmlFor="name" className="mb-1.5 block text-sm font-medium">Full name</label>
             <input id="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required placeholder="Enter your name" />
@@ -115,6 +158,7 @@ export default function SignUpPage() {
                 <button
                   key={option.value}
                   type="button"
+                  disabled={busy}
                   role="radio"
                   aria-checked={role === option.value}
                   onClick={() => setRole(option.value)}
@@ -148,7 +192,7 @@ export default function SignUpPage() {
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" className="w-full" disabled={busy} aria-busy={loading}>
             {loading ? "Creating account…" : "Sign Up"}
           </Button>
         </form>
