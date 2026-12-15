@@ -1,19 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
-export default function SignInPage() {
+// Google OAuth errors redirect back here with ?error=<code> (see
+// onAPIError.errorURL on the server). Only map known codes to fixed
+// messages — never render the raw query value (or any
+// error_description) in the page.
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Google sign-in was cancelled. Please try again.",
+  state_mismatch: "Google sign-in expired. Please try again.",
+  state_not_found: "Google sign-in expired. Please try again.",
+  unable_to_get_user_info:
+    "We could not read your Google profile. Please try email sign-in instead.",
+  email_not_found:
+    "Your Google account did not share an email address. Please try email sign-in instead.",
+  account_already_linked_to_different_user:
+    "That Google account is already linked to a different PizzaHub account. Please sign in with email.",
+};
+
+function SignInForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [oauthErrorDismissed, setOauthErrorDismissed] = useState(false);
+
+  const oauthCode = searchParams.get("error");
+  const oauthError =
+    !oauthErrorDismissed && oauthCode
+      ? (OAUTH_ERROR_MESSAGES[oauthCode] ??
+        "Google sign-in could not be completed. Please try again.")
+      : "";
+  const displayError = error || oauthError;
 
   const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setOauthErrorDismissed(true);
     setError("");
     setLoading(true);
 
@@ -37,6 +64,7 @@ export default function SignInPage() {
   };
 
   const handleGoogleSignIn = async () => {
+    setOauthErrorDismissed(true);
     setError("");
 
     try {
@@ -118,8 +146,8 @@ export default function SignInPage() {
             />
           </div>
 
-          {error && (
-            <p className="text-sm text-red-600">{error}</p>
+          {displayError && (
+            <p className="text-sm text-red-600">{displayError}</p>
           )}
 
           <button
@@ -142,5 +170,17 @@ export default function SignInPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex flex-1 items-center justify-center px-4 py-12" />
+      }
+    >
+      <SignInForm />
+    </Suspense>
   );
 }
